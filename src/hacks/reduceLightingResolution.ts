@@ -10,7 +10,19 @@ function getCurrentRendererResolution() {
 	return renderTextureSystem.current?.resolution ?? renderer.resolution
 }
 
+// Cached setting value. Foundry does not cache settings internally and loading
+//  them every frame is apparently somewhat expensive
+let cachedRenderScale: typeof RENDER_SCALE_DEFAULTS | undefined
+
+function invalidateCustomRenderScaleCache() {
+	cachedRenderScale = undefined
+}
+
 function getCustomRenderScale() {
+	if (cachedRenderScale !== undefined) {
+		return cachedRenderScale
+	}
+
 	let customRenderScale = getSetting<typeof RENDER_SCALE_DEFAULTS>(SETTINGS.CustomRenderScale)
 
 	if (Array.isArray(customRenderScale)) {
@@ -18,6 +30,7 @@ function getCustomRenderScale() {
 		customRenderScale = RENDER_SCALE_DEFAULTS
 	}
 
+	cachedRenderScale = customRenderScale
 	return customRenderScale
 }
 
@@ -118,4 +131,10 @@ function redrawLightingEffects() {
 	void canvas?.effects?.darkness?.draw()
 }
 
-export { enableReducedLightingResolution, redrawLightingEffects, registerLightingWrappers, unregisterLightingWrappers }
+export {
+	enableReducedLightingResolution,
+	invalidateCustomRenderScaleCache,
+	redrawLightingEffects,
+	registerLightingWrappers,
+	unregisterLightingWrappers,
+}

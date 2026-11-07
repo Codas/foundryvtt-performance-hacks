@@ -8,6 +8,7 @@ import {
 	unregisterGeneralizedOooRendering,
 } from 'src/hacks/generalizedOooRendering.ts'
 import {
+	invalidateCustomRenderScaleCache,
 	redrawLightingEffects,
 	registerLightingWrappers,
 	unregisterLightingWrappers,
@@ -30,6 +31,7 @@ Hooks.on('init', () => {
 		scope: 'client',
 		type: Object,
 		default: RENDER_SCALE_DEFAULTS,
+		onChange: invalidateCustomRenderScaleCache,
 	})
 	// #endregion
 
