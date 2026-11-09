@@ -1,17 +1,5 @@
-import type { DynamicSpriteSheet } from './DynamicSpriteSheet.ts'
-
 export type * from '@7h3laughingman/foundry-types'
 export type * from '@7h3laughingman/foundry-types/client/canvas/_module.d.mts'
-
-interface FvttPerfHacks {
-	autoSpritesheetCache: DynamicSpriteSheet
-}
-
-declare global {
-	interface Window {
-		fvttPerfHacks: FvttPerfHacks
-	}
-}
 
 // Add missing graphics container properties on Wall (not declared upstream)
 declare module '@7h3laughingman/foundry-types/client/canvas/placeables/wall.mjs' {
