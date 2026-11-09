@@ -290,7 +290,7 @@ function clipPolygonToHalfPlane(pts: number[], ax: number, ay: number, c: number
 		if (d1 <= 0) result.push(x1, y1) // current vertex is inside
 
 		if ((d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) {
-			// Edge crosses the boundary — insert the exact intersection point.
+			// Edge crosses the boundary
 			const t = d1 / (d1 - d2)
 			result.push(x1 + t * (x2 - x1), y1 + t * (y2 - y1))
 		}
@@ -300,11 +300,11 @@ function clipPolygonToHalfPlane(pts: number[], ax: number, ay: number, c: number
 function clipToUnitSquare(pts: Float32Array): Float32Array {
 	if (pts.length < 6) return pts
 	let poly = Array.from(pts)
-	poly = clipPolygonToHalfPlane(poly, -1, 0, 0) // x >= 0  →  -x <= 0
+	poly = clipPolygonToHalfPlane(poly, -1, 0, 0) // x >= 0  ->  -x <= 0
 	if (poly.length < 6) return new Float32Array(poly)
 	poly = clipPolygonToHalfPlane(poly, 1, 0, 1) //  x <= 1
 	if (poly.length < 6) return new Float32Array(poly)
-	poly = clipPolygonToHalfPlane(poly, 0, -1, 0) // y >= 0  →  -y <= 0
+	poly = clipPolygonToHalfPlane(poly, 0, -1, 0) // y >= 0  ->  -y <= 0
 	if (poly.length < 6) return new Float32Array(poly)
 	poly = clipPolygonToHalfPlane(poly, 0, 1, 1) //  y <= 1
 	return new Float32Array(poly)

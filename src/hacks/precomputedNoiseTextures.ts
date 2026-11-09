@@ -2,6 +2,7 @@ import { NAMESPACE } from 'src/constants.ts'
 import { SETTINGS } from 'src/settings/constants.ts'
 import { getSetting } from 'src/settings/settings.ts'
 import { FOUNDRY_API } from 'src/utils/foundryShim.ts'
+import { glslFunctionMatches } from 'src/utils/glslFunctions.ts'
 import {
 	type NoiseTextureSpec,
 	ShaderPatcher,
@@ -16,11 +17,13 @@ import noiseSamplerFrag from 'src/hacks/shaders/noiseSampler.frag'
 // #region Noise textures
 
 export const NOISE_TEXTURES = {
+	// Foundry's random() at every lattice point of its period 1000 (see genNoise.frag)
 	noise: {
 		fragment: genNoiseFrag,
-		width: 128,
-		height: 128,
+		width: 1000,
+		height: 1000,
 		format: PIXI.FORMATS.RED,
+		type: PIXI.TYPES.HALF_FLOAT,
 		wrapMode: PIXI.WRAP_MODES.REPEAT,
 		scaleMode: PIXI.SCALE_MODES.LINEAR,
 	},
@@ -37,12 +40,19 @@ export const noiseTextureGenerator = new ShaderTextureGenerator(NOISE_TEXTURES)
 
 const NOISE_REGEX = /float noise\(in vec2 uv\)[\s\S]*?\}/
 
+/** Fingerprints (glslFingerprint) of Foundry's random and noise the lattice texture reproduces. */
+const RANDOM_FINGERPRINT = '6dfcb7ac'
+const NOISE_FINGERPRINT = '995cc6bb'
+
 export const NOISE_SHADER_REPLACEMENTS = {
 	noise: {
 		textures: ['noise'],
 		regex: NOISE_REGEX,
 		optimizedShader: noiseSamplerFrag.trim(),
 		samplerNames: { noise: 'noiseTexture' },
+		guard: (source: string) =>
+			glslFunctionMatches(source, 'float random(in vec2 uv)', RANDOM_FINGERPRINT) &&
+			glslFunctionMatches(source, 'float noise(in vec2 uv)', NOISE_FINGERPRINT),
 	},
 } satisfies ShaderReplacementMap<NoiseTextureKey>
 
@@ -155,7 +165,10 @@ function patchShadersV14(): void {
 			NAMESPACE,
 			`${basePath}.prototype.update`,
 			function (this: any, wrapped: (...args: any[]) => string, ...args: any[]): any {
-				patcher.patchUniforms(this.uniforms)
+				// programs built before the patch (or without a match) don't sample the noise texture
+				if (patcher.applied.length > 0) {
+					patcher.patchUniforms(this.uniforms)
+				}
 				return wrapped(...args)
 			},
 			'WRAPPER',

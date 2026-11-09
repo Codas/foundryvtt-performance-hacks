@@ -24,6 +24,8 @@ export interface NoiseTextureSpec {
 	height: number
 	/** Pixi format (e.g. PIXI.FORMATS.RED, RG, RGB, RGBA). Required. */
 	format: PIXI.FORMATS
+	/** Texture type for FLOAT and HALF_FLOAT support */
+	type?: PIXI.TYPES
 	/** Defaults to PIXI.WRAP_MODES.REPEAT. */
 	wrapMode?: PIXI.WRAP_MODES
 	/** Defaults to PIXI.SCALE_MODES.LINEAR. */
@@ -36,7 +38,7 @@ export type NoiseTextureMap = Record<string, NoiseTextureSpec>
  * Spec for a 3D texture generated directly via raw WebGL calls
  * (framebufferTextureLayer per Z-slice), bypassing PIXI's 2D pipeline.
  *
- * The `generator` function is a factory — different textures (snoise,
+ * The `generator` function is a factory, different textures (snoise,
  * voronoi, etc.) supply their own generation logic.
  */
 export interface NoiseTextureSpec3D extends NoiseTextureSpec {
@@ -62,7 +64,7 @@ export interface ShaderReplacement<TKey extends string> {
 	/**
 	 * Pattern matched against the shader source.
 	 * If omitted, the replacement is never applied implicitly by `apply()` with
-	 * no arguments — it must be requested explicitly by key.
+	 * no arguments
 	 */
 	regex?: RegExp
 	/** Replacement source injected in place of the matched region. */
@@ -74,11 +76,16 @@ export interface ShaderReplacement<TKey extends string> {
 	samplerNames?: Partial<Record<TKey, string>>
 	/**
 	 * If false, this replacement is never applied implicitly by `apply()` with
-	 * no arguments — it must be requested explicitly by key, even when `regex`
+	 * no arguments and must be requested explicitly by key, even when `regex`
 	 * is set. Useful for opt-in variants (e.g. multiple octave counts of the
 	 * same function). Defaults to true.
 	 */
 	autoApply?: boolean
+	/**
+	 * Safeguard against changed shader implementations in Foundry.
+	 * Returns false if fingerprint does not match (or possibly other checks in the future)
+	 * */
+	guard?: (source: string) => boolean
 }
 
 export type ShaderReplacementMap<TKey extends string> = Record<string, ShaderReplacement<TKey>>
@@ -139,7 +146,7 @@ export class ShaderTextureGenerator<TKey extends string> {
 
 	/**
 	 * Promise that resolves once `generate(renderer)` has finished rendering
-	 * every spec into a `RenderTexture`. Consumers must await this before
+	 * every spec into a `RenderTexture`. Must be awaited before
 	 * calling `getTexture()`.
 	 */
 	readonly ready: Promise<void>
@@ -170,11 +177,16 @@ export class ShaderTextureGenerator<TKey extends string> {
 					this.textures[key] = cached
 					continue
 				}
+				const float = spec.type === PIXI.TYPES.FLOAT || spec.type === PIXI.TYPES.HALF_FLOAT
+				if (float && !(renderer.context.extensions as any).colorBufferFloat) {
+					continue
+				}
 
 				const renderTexture = PIXI.RenderTexture.create({
 					width: spec.width,
 					height: spec.height,
 					format: spec.format,
+					type: spec.type ?? PIXI.TYPES.UNSIGNED_BYTE,
 					wrapMode: spec.wrapMode ?? PIXI.WRAP_MODES.REPEAT,
 					scaleMode: spec.scaleMode ?? PIXI.SCALE_MODES.LINEAR,
 					mipmap: PIXI.MIPMAP_MODES.OFF,
@@ -200,6 +212,11 @@ export class ShaderTextureGenerator<TKey extends string> {
 			this.rejectReady(err)
 			throw err
 		}
+	}
+
+	/** Whether the texture `key` was generated. False if for example flaot textures are not supported. */
+	has(key: TKey): boolean {
+		return !!this.textures[key]
 	}
 
 	/**
@@ -229,6 +246,9 @@ export class ShaderTextureGenerator<TKey extends string> {
  * Each spec carries a `generator` factory that renders into a 3D texture
  * using framebufferTextureLayer per Z-slice. Deduplication is by fragment
  * source, shared across all `ShaderTextureGenerator3D` instances.
+ *
+ * TODO: I think we should be able to replace this with only 2d textures
+ * and/or other improvemenmts to the shaderm this is a baaad hack
  */
 export class ShaderTextureGenerator3D<TKey extends string> {
 	readonly specs: Readonly<Record<TKey, NoiseTextureSpec3D>>
@@ -320,7 +340,7 @@ export class ShaderPatcher<TKey extends string, RKey extends string> {
 	private source: string | undefined
 	private readonly shaderClass: AnyConstructor
 
-	/** Sampler-name → texture-key, populated by `apply()`. Deduplicated. */
+	/** Sampler-name -> texture-key, populated by `apply()`. Deduplicated. */
 	readonly bindings: Map<string, TKey> = new Map()
 	/** Texture keys that are 3D (need PIXI3DTexture wrapping). */
 	readonly textures3D: Set<TKey> = new Set()
@@ -370,15 +390,15 @@ export class ShaderPatcher<TKey extends string, RKey extends string> {
 	 *   listed explicitly in `replacementKeys`.
 	 * - Replacements already recorded in the global registry for this class are
 	 *   skipped (idempotent re-application across `ShaderPatcher` instances).
-	 * - A replacement whose `regex` does not match emits a `console.warn` and
-	 *   is recorded as `false` in the registry.
+	 * - A replacement whose `regex` does not match log a warning and are
+	 *   recorded as `false` in the registry.
 	 *
-	 * Records sampler→texture-key bindings so `patchUniforms` and `textureCount`
+	 * Records sampler->texture-key bindings so `patchUniforms` and `textureCount`
 	 * reflect what was actually applied.
 	 */
 	apply(...replacementKeys: readonly RKey[]): string {
 		if (!this.source) {
-			throw new Error('[ShaderPatcher] apply() called before source was set — call setContext() first.')
+			throw new Error('[ShaderPatcher] apply() called before source was set. Call setContext() first.')
 		}
 		const record = this.getOrCreateRecord()
 		// When called without explicit keys, only try replacements that have a regex
@@ -397,19 +417,32 @@ export class ShaderPatcher<TKey extends string, RKey extends string> {
 		for (const key of keys) {
 			const replacement = this.replacements[key] as ShaderReplacement<TKey> | undefined
 			if (!replacement) {
-				console.warn(`[ShaderPatcher] unknown replacement key "${String(key)}" — skipping.`)
+				console.warn(`[ShaderPatcher] unknown replacement key "${String(key)}", skipping.`)
 				continue
 			}
-			if (record.applied[key] === true) {
-				// Already applied by a prior ShaderPatcher on this class; still record
-				// bindings so patchUniforms works correctly.
+			// Texture could not be generated: keep the original
+			if (
+				replacement.textures?.some(
+					(textureKey) => !replacement.textures3D?.includes(textureKey) && !this.generator.has(textureKey),
+				)
+			) {
+				continue
+			}
+			const matches = replacement.regex?.test(patched) ?? false
+			// a source this class already patched (the code no longer matches): only its bindings; every fresh
+			// source (a class building programs per options) is patched again below
+			if (!matches && record.applied[key] === true) {
 				this.recordBindings(replacement)
 				this.appliedKeys.add(key)
 				continue
 			}
+			// code the replacement was not written for: keep the original
+			if (replacement.guard && !replacement.guard(patched)) {
+				continue
+			}
 
 			if (!replacement.regex) {
-				// Explicit key, no regex — treat as unconditional replacement.
+				// Explicit key, no regex - treat as unconditional replacement.
 				patched = replacement.optimizedShader
 				record.applied[key] = true
 				this.recordBindings(replacement)
@@ -451,7 +484,7 @@ export class ShaderPatcher<TKey extends string, RKey extends string> {
 	 * Throws if called before `apply()`.
 	 *
 	 * @param uniforms  Target uniforms dictionary.
-	 * @param gl        WebGL2 context — needed only when `textures3D` is non-empty.
+	 * @param gl        WebGL2 context - needed only when `textures3D` is non-empty.
 	 */
 	patchUniforms(uniforms: Record<string, unknown>, gl?: WebGL2RenderingContext): void {
 		if (!this.hasApplied) {
@@ -464,7 +497,7 @@ export class ShaderPatcher<TKey extends string, RKey extends string> {
 					// gl.TEXTURE_3D = 0x806F; fall back to the constant when gl is not yet available
 					uniforms[samplerName] = new PIXI3DTexture(glTex, gl?.TEXTURE_3D ?? 0x806f)
 				}
-				// If no generator3D, skip — the 2D generator doesn't hold 3D keys
+				// If no generator3D, skip. The 2D generator doesn't hold 3D keys
 			} else {
 				uniforms[samplerName] = this.generator.getTexture(textureKey)
 			}

@@ -1,4 +1,4 @@
-// === Optimized voronoi over time — sampler3D with hardware trilinear Z
+// === Optimized voronoi over time
 // ================================================================
 
 uniform mediump sampler3D voronoiAtlas3D;
@@ -26,4 +26,4 @@ vec3 voronoi(in vec2 uv, in float t, in float zd) {
 	return texture(voronoiAtlas3D, vec3(sampleUV, sampleW)).rgb;
 }
 
-// --- Optimized voronoi over time — 3D atlas
+// --- Optimized voronoi over time

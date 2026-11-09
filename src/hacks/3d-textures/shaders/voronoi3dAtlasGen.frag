@@ -3,7 +3,7 @@
 // Atlas layout -- must match voronoi3d.frag (the runtime sampler).
 const float TWOPI = 6.283185307179586;
 const float VOR_INNER = 512.0;
-const float VOR_TILE = VOR_INNER + 2.0;    // 514 — inner + 1px border each side
+const float VOR_TILE = VOR_INNER + 2.0;    // 514: inner + 1px border each side
 const float VOR_CELLS = 64.0;
 const float VOR_TOTAL = 64.0;
 

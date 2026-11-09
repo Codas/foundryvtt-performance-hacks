@@ -1,4 +1,4 @@
-// === Optimized 3D snoise — sampler3D with hardware trilinear Z
+// === Optimized 3D snoise: sampler3D with hardware trilinear Z
 // ================================================================
 
 uniform mediump sampler3D snoiseAtlas3D;
@@ -16,13 +16,13 @@ float snrUnpack(float p) {
 	return (p - 0.5) * 2.0;
 }
 
-// Tiled Perlin snoise — uses R channel (Perlin).
+// Tiled Perlin snoise
 float snoise(in vec3 P, in vec3 rep) {
 	vec3 uvw = vec3(mod(P.xy, SNO_PERIOD) / SNO_PERIOD, mod(P.z, SNO_PERIOD) / SNO_PERIOD);
 	return snoUnpack(texture(snoiseAtlas3D, uvw).r);
 }
 
-// Simplex snoise (tiled to period 10) — uses B channel (Simplex).
+// Simplex snoise (tiled to period 10)
 float snoise(in vec3 v) {
 	vec3 uvw = vec3(mod(v.xy, SNO_PERIOD) / SNO_PERIOD, mod(v.z, SNO_PERIOD) / SNO_PERIOD);
 	return snrUnpack(texture(snoiseAtlas3D, uvw).b);
