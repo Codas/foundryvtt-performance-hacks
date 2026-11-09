@@ -7,6 +7,7 @@ import {
 	openPrimaryChildrenOverlay,
 	stopPerformanceOverlay,
 } from './hacks/gpuTimingDebug.ts'
+import { lightNoiseFields } from './hacks/lightNoiseFields.ts'
 import { toggleMeshDebug } from './hacks/meshGeometryFitting.ts'
 import { registerTokenBarsCaching, unregisterTokenBarsCaching } from './hacks/tokenBarsCaching.ts'
 // import { registerTokenLayerCache, unregisterTokenLayerCache } from './hacks/tokenLayerCache.ts'
@@ -42,6 +43,7 @@ const PrimePerformanceApi = {
 		enable: registerWallSpriteCaching,
 		disable: unregisterWallSpriteCaching,
 	},
+	lightNoiseFields,
 	// tokenLayerCache: {
 	// 	enable: registerTokenLayerCache,
 	// 	disable: unregisterTokenLayerCache,

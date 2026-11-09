@@ -3,6 +3,7 @@ import { SETTINGS } from 'src/settings/constants.ts'
 import { getSetting } from 'src/settings/settings.ts'
 import { FOUNDRY_API } from 'src/utils/foundryShim.ts'
 import { glslFunctionMatches } from 'src/utils/glslFunctions.ts'
+import { patchLightFieldsSource, renderLightFields } from './lightNoiseFields.ts'
 import {
 	type NoiseTextureSpec,
 	ShaderPatcher,
@@ -169,7 +170,9 @@ function patchShadersV14(): void {
 				if (patcher.applied.length > 0) {
 					patcher.patchUniforms(this.uniforms)
 				}
-				return wrapped(...args)
+				const result = wrapped(...args)
+				renderLightFields(this, shaderName)
+				return result
 			},
 			'WRAPPER',
 		)
@@ -180,7 +183,7 @@ function patchShadersV14(): void {
 				const source = wrapped(...args)
 				patcher.setSource(source)
 				const patchedFragment = patcher.apply('noise')
-				return patchedFragment
+				return patchLightFieldsSource(shaderName, patchedFragment)
 			},
 			'WRAPPER',
 		)
