@@ -326,8 +326,7 @@ class GpuProfiler {
 
 	/**
 	 * Per-frame state for the dynamic run boundary detector. `framePass` is
-	 * true only while canvas.primary.render is on the stack — the parent
-	 * wrapper sets it before iterating children and clears it after.
+	 * true only while canvas.primary.render is on the stack.
 	 *
 	 * Re-entrant child renders (e.g. a filter pass that re-renders a sprite
 	 * that also lives under primary) see framePass=false and pass through
@@ -740,7 +739,7 @@ class GpuProfiler {
 				available = timerQuery.getQueryParameter(pending.query, timerQuery.QUERY_RESULT_AVAILABLE)
 			} catch (e) {
 				console.error(
-					`[PrimePerformance] getQueryParameter threw on label='${pending.label}' — query was never properly begun. Dropping.`,
+					`[PrimePerformance] getQueryParameter threw on label='${pending.label}'. Query was never properly begun. Dropping.`,
 					e,
 				)
 				this.#timerQuery?.deleteQuery(pending.query)

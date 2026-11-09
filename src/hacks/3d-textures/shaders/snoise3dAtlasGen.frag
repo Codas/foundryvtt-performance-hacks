@@ -23,8 +23,7 @@ vec3 fade(in vec3 t) {
 	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 
-// Tiled Perlin snoise — the workhorse for weather effects.
-// rep will always only be 10,10,10, but please keep this parameter.
+// Tiled Perlin snoise
 float snoise(in vec3 P, in vec3 rep) {
 	vec3 Pi0 = mod(floor(P), rep);
 	vec3 Pi1 = mod(Pi0 + vec3(1.0), rep);
@@ -93,7 +92,7 @@ float snoise(in vec3 P, in vec3 rep) {
 	return 2.2 * n_xyz;
 }
 
-// Simplex snoise variant — single vec3 input, no rep parameter.
+// Simplex snoise variant. Single vec3 input, no rep parameter.
 float snoise(in vec3 v) {
 	const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
 	const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);

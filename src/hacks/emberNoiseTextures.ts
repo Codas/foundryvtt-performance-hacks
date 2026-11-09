@@ -121,7 +121,7 @@ const MOTES_LAYERS_REGEX = /vec4 motesLayers\(vec2 coord, float time\)[\s\S]*?re
 const MOTES_VORONOI_CIRCLES_REGEX =
 	/vec2 voronoiCircles\(in vec2 coord, in float freq, in float time, in float radiusScale\)[\s\S]*?return vec2\(0\.0, -2\.0\);\s*\}/
 const FBM_REGEX = /float fbm\(in vec2 uv, in float smoothness\)[\s\S]*?return \w;\s*\}/
-// Visibility filter's fbm — no smoothness param, accumulates into r, 4 octaves with scale*=0.1.
+// Visibility filter's fbm: no smoothness param, accumulates into r, 4 octaves with scale*=0.1.
 const FBM_2OCT_REGEX = /float fbm\(in vec2 uv\)[\s\S]*?return r;\s*\}/
 
 export const EMBER_SHADER_REPLACEMENTS = {

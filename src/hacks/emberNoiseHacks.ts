@@ -1,6 +1,7 @@
 import { NAMESPACE } from 'src/constants.ts'
 import { SETTINGS } from 'src/settings/constants.ts'
 import { getSetting } from 'src/settings/settings.ts'
+import { NOISE_SHADER_REPLACEMENTS } from 'src/hacks/precomputedNoiseTextures.ts'
 import { FOUNDRY_API } from 'src/utils/foundryShim.ts'
 import {
 	applyPatcherToShaderClass,
@@ -125,13 +126,11 @@ function patchQuadSourceColorationShader() {
 
 	shaderClass.reservedTextureUnits = 4
 
+	// Foundry's noise() (PRNG and NOISE chunks), exact noise values
 	const fragmentShader = shaderClass._batchFragmentShader as string
-	if (NOISE_REGEX.test(fragmentShader)) {
-		const period = (1 / 12).toFixed(4)
-		shaderClass._batchFragmentShader = fragmentShader.replace(
-			NOISE_REGEX,
-			`uniform sampler2D noiseTexture;\nfloat noise(in vec2 uv) {\n\tvec4 color = texture2D(noiseTexture, uv * ${period});\n\treturn color.r;\n}`,
-		)
+	const noise = NOISE_SHADER_REPLACEMENTS.noise
+	if (NOISE_REGEX.test(fragmentShader) && noise.guard(fragmentShader)) {
+		shaderClass._batchFragmentShader = fragmentShader.replace(NOISE_REGEX, noise.optimizedShader)
 	}
 
 	const originalDefaults = shaderClass.batchDefaultUniforms
